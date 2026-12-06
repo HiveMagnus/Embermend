@@ -50,7 +50,7 @@ jobs:
       contents: read
       packages: write
     env:
-      IMAGE: ghcr.io/cheftaco/embermend${{ matrix.target == 'scanner' && '-scanner' || '' }}
+      IMAGE: ghcr.io/hivemagnus/embermend${{ matrix.target == 'scanner' && '-scanner' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -165,12 +165,12 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           for target in runtime scanner; do
-            image=ghcr.io/cheftaco/embermend
+            image=ghcr.io/hivemagnus/embermend
             [[ "$target" != scanner ]] || image+="-scanner"
             if docker buildx imagetools inspect "$image:$version" >/dev/null 2>&1; then echo 'Refusing to overwrite a released version' >&2; exit 1; fi
           done
           for target in runtime scanner; do
-            image=ghcr.io/cheftaco/embermend
+            image=ghcr.io/hivemagnus/embermend
             [[ "$target" != scanner ]] || image+="-scanner"
             amd64=$(cat "digests/$target-amd64"); arm64=$(cat "digests/$target-arm64")
             [[ "$amd64" =~ ^sha256:[a-f0-9]{64}$ && "$arm64" =~ ^sha256:[a-f0-9]{64}$ ]]
@@ -181,12 +181,12 @@ jobs:
           done
       - uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3.0.0
         with:
-          subject-name: ghcr.io/cheftaco/embermend
+          subject-name: ghcr.io/hivemagnus/embermend
           subject-digest: ${{ steps.manifest.outputs.runtime }}
           push-to-registry: true
       - uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3.0.0
         with:
-          subject-name: ghcr.io/cheftaco/embermend-scanner
+          subject-name: ghcr.io/hivemagnus/embermend-scanner
           subject-digest: ${{ steps.manifest.outputs.scanner }}
           push-to-registry: true
       - name: Record compatibility and checksums
@@ -194,7 +194,7 @@ jobs:
           RUNTIME_DIGEST: ${{ steps.manifest.outputs.runtime }}
           SCANNER_DIGEST: ${{ steps.manifest.outputs.scanner }}
         run: |
-          node --input-type=module -e 'import fs from "node:fs"; fs.writeFileSync("release-assets/compatibility.json",JSON.stringify({schema:1,product:"embermend",version:process.env.GITHUB_REF_NAME.slice(1),sourceRevision:process.env.GITHUB_SHA,protocol:1,magnus:{minimumVersion:"2.5.0",embermendProtocol:1},operatorSurface:"hivexui",storage:"postgresql",apiWorker:{image:"ghcr.io/cheftaco/embermend@"+process.env.RUNTIME_DIGEST,commands:["api","worker"],sameImage:true},scanner:{image:"ghcr.io/cheftaco/embermend-scanner@"+process.env.SCANNER_DIGEST,protocol:1},platforms:["linux/amd64","linux/arm64"]},null,2)+"\n");'
+          node --input-type=module -e 'import fs from "node:fs"; fs.writeFileSync("release-assets/compatibility.json",JSON.stringify({schema:1,product:"embermend",version:process.env.GITHUB_REF_NAME.slice(1),sourceRevision:process.env.GITHUB_SHA,protocol:1,magnus:{minimumVersion:"2.5.0",embermendProtocol:1},operatorSurface:"hivexui",storage:"postgresql",apiWorker:{image:"ghcr.io/hivemagnus/embermend@"+process.env.RUNTIME_DIGEST,commands:["api","worker"],sameImage:true},scanner:{image:"ghcr.io/hivemagnus/embermend-scanner@"+process.env.SCANNER_DIGEST,protocol:1},platforms:["linux/amd64","linux/arm64"]},null,2)+"\n");'
           (cd release-assets && sha256sum ./*.tgz compatibility.json images.txt > SHA256SUMS)
       - uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3.0.0
         with:
