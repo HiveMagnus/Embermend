@@ -85,7 +85,7 @@ GET and no dispatch. Native agent crashes, reboot continuation, and the remainin
 dispatch/persistence fault points are not established by this combined case.
 
 The [source workflow evidence](acceptance/2026-11-10-source-workflow.json) covers
-actual [PR creation and merge](https://github.com/ChefTaco/Embermend/pull/2) into
+actual [PR creation and merge](https://github.com/HiveMagnus/Embermend/pull/2) into
 a dedicated protected acceptance branch. The product published its exact plan
 before writing and refused coordinator self-approval. A deliberately lost
 creation reply was reconciled to the original PR without another mutation.

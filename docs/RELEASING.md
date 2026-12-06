@@ -27,10 +27,10 @@ plugin. Install those three tarballs together in the coordinator's trusted plugi
 installation. Model/provider credentials stay outside executed repository code.
 
 ```bash
-gh release download vX.Y.Z --repo ChefTaco/Embermend --dir release-assets
+gh release download vX.Y.Z --repo HiveMagnus/Embermend --dir release-assets
 (cd release-assets && sha256sum --check SHA256SUMS)
 for package in release-assets/*.tgz; do
-  gh attestation verify "$package" --repo ChefTaco/Embermend
+  gh attestation verify "$package" --repo HiveMagnus/Embermend
 done
 npm install ./release-assets/*.tgz
 ```
@@ -51,7 +51,7 @@ the `@hivemagnus` npm organization:
    `npm publish ./release-assets/hivemagnus-embermend-<name>-X.Y.Z.tgz --access public` for
    `contracts`, then `integrations`, then `ardent-plugin`.
 2. On npmjs.com, for each package, opens Settings > Trusted publishing, chooses GitHub
-   Actions and enters organization or user `ChefTaco`, repository `Embermend`, workflow
+   Actions and enters organization `HiveMagnus`, repository `Embermend`, workflow
    filename `release.yml` and environment `npm-publish`. Optionally sets Publishing access to
    "Require two-factor authentication and disallow tokens".
 3. In GitHub, Settings > Environments, creates `npm-publish` with at least one required
@@ -65,7 +65,7 @@ Image verification uses the retained digest rather than the mutable locator:
 
 ```bash
 gh attestation verify oci://ghcr.io/cheftaco/embermend@sha256:DIGEST \
-  --repo ChefTaco/Embermend
+  --repo HiveMagnus/Embermend
 ```
 
 Use the compatibility metadata and verified image digests in a new signed Hive

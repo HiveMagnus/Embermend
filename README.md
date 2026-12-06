@@ -23,11 +23,11 @@ this README does not repeat them. In guided setup, opt into Embermend after sele
 Magnus or configuring an existing external Magnus. The default is off.
 
 ```sh
-git clone https://github.com/ChefTaco/hive.git && cd hive
+git clone https://github.com/HiveMagnus/Hive.git hive && cd hive
 ./hive.sh --release latest
 ```
 
-Follow the [suite setup guide](https://github.com/ChefTaco/hive/blob/HEAD/deployment/EMBERMEND.md)
+Follow the [suite setup guide](https://github.com/HiveMagnus/Hive/blob/HEAD/deployment/EMBERMEND.md)
 and [scoped operations guide](docs/OPERATIONS.md). Existing installations use their
 own reviewed configuration, verified backup and restore rehearsal. Initial access
 needs only `read`, `evidence` and `assess` on exact authorized targets.
