@@ -39,7 +39,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ChefTaco/Embermend.git",
+    "url": "git+https://github.com/HiveMagnus/Embermend.git",
     "directory": "packages/ardent-plugin"
   }
 }

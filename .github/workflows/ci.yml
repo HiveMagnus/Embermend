@@ -47,9 +47,9 @@ jobs:
 
   # Fails when a workflow uses an action or image by a movable tag instead of a SHA or digest.
   action-pins:
-    uses: ChefTaco/HiveCommon/.github/workflows/reusable-action-pins.yml@58c9e3434c88fe92e4c52b6017b07206f945e1fb # hive-devtools-v0.1.0
+    uses: HiveMagnus/HiveCommon/.github/workflows/reusable-action-pins.yml@a992a3edd43ce354ca1196b957c22235c562a307 # hive-devtools-v0.1.1 tooling with canonical checkout
     with:
-      devtools-ref: 58c9e3434c88fe92e4c52b6017b07206f945e1fb
+      devtools-ref: a992a3edd43ce354ca1196b957c22235c562a307
 
   # The required "Verify" check: passes only when every Node line passed.
   verify:

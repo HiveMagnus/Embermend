@@ -15,7 +15,7 @@ const version = /export const VERSION = '([^']+)'/.exec(source)?.[1];
 if (!version) throw new Error('Public contract version missing');
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const content = `// Generated from Embermend public contracts; source SHA-256 ${sha(source)}.\n// Regenerate using Embermend scripts/export-browser-contracts.mjs.\n${source}`;
-const provenance = { schema: 1, product: 'embermend-browser', version, repository: 'https://github.com/ChefTaco/Embermend', revision, files: [{ path: 'embermend.generated.ts', source: sourcePath, sourceSha256: sha(source), sha256: sha(content) }] };
+const provenance = { schema: 1, product: 'embermend-browser', version, repository: 'https://github.com/HiveMagnus/Embermend', revision, files: [{ path: 'embermend.generated.ts', source: sourcePath, sourceSha256: sha(source), sha256: sha(content) }] };
 await mkdir(resolve(destination), { recursive: true });
 for (const [name, bytes] of [['embermend.generated.ts', content], ['embermend.provenance.json', JSON.stringify(provenance, null, 2) + '\n']]) {
   const path = resolve(destination, name);
