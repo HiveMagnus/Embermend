@@ -20,7 +20,7 @@ jobs:
       packages: write
       attestations: write
       id-token: write
-    uses: HiveMagnus/Hive/.github/workflows/product-runtime-rebuild.yml@2af84decf0098276aba3c424e6ade8c453a7ba9a
+    uses: HiveMagnus/Hive/.github/workflows/product-runtime-rebuild.yml@2af84decf0098276aba3c424e6ade8c453a7ba9a # v3.25.8 runtime rebuild workflow
     with:
       node-version: '26.15.0'
       images: >-
