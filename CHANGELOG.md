@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Rebuilds the suite container images with Node.js 26.15.0.
+
 ## [0.8.1] - 2026-12-04
 
 The additive occurrence paging index is managed by the Embermend migrator. A Hive suite upgrade into this release requires `--allow-migrations`. The older API keeps its full-list response.
