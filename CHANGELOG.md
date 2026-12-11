@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-11
+
 - Ardent can read Embermend through the Magnus Agent listener using a scoped reader credential.
 
 - Rebuilds the suite container images with Node.js 26.15.0.
