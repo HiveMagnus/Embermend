@@ -176,6 +176,13 @@ The Ardent plugin is `@hivemagnus/embermend-ardent-plugin`. Configure
 environment, then load the package through Ardent's plugin configuration.
 No approval or policy-editing tools are exposed to the model.
 
+On a linked Hive Agent server, set `EMBERMEND_MAGNUS_READER_URL` to the Ops
+Magnus Agent listener's `/api/v1/embermend-read` endpoint and set
+`EMBERMEND_MAGNUS_READER_TOKEN` to the scoped credential issued for this
+profile. This configuration registers the read tools. Keep both values in the
+profile's protected environment and remove the separate Embermend and OAuth
+credential settings for that profile.
+
 ## Security and publication
 
 Never commit environment files, credentials, private infrastructure, source
