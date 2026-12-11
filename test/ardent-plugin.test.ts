@@ -6,6 +6,35 @@ import { join } from 'node:path';
 import { ArdentRuntime, ConfigSchema } from '@hivemagnus/ardent';
 import plugin, { OPERATOR_RECOVERY_REQUIRED } from '../packages/ardent-plugin/src/index.js';
 
+test('linked Embermend uses the Magnus reader and registers only read tools', async t => {
+  const calls: string[] = [];
+  const credential = 'fixture-reader'.padEnd(43, 'a');
+  t.mock.method(globalThis, 'fetch', async (input: string | URL, init?: RequestInit) => {
+    calls.push(String(input));
+    assert.equal(new Headers(init?.headers).get('authorization'), 'Bearer ' + credential);
+    assert.equal(init?.method, 'GET');
+    return Response.json([]);
+  });
+  const dir = await mkdtemp(join(tmpdir(), 'embermend-ardent-relay-'));
+  const config = ConfigSchema.parse({ schema_version: 1, profile: 'fixture', name: 'Fixture', timezone: 'UTC',
+    execution: { backend: 'llamacpp', max_model_steps: 2, max_tool_calls: 2, max_parallel_tools: 1, deadline_seconds: 30, max_delegation_depth: 0 },
+    providers: { llamacpp: { base_url: 'https://model.example.com/v1', model: 'fixture-model', api_key_env: 'FIXTURE_MODEL_KEY', request_timeout_seconds: 30 },
+      codex: { command: 'codex', model: 'fixture-model', approval_policy: 'never', sandbox: 'read-only' } } });
+  const runtime = new ArdentRuntime(dir, config, {});
+  try {
+    await runtime.usePlugins([plugin], {
+      EMBERMEND_MAGNUS_READER_URL: 'https://ops.example.com:4000/api/v1/embermend-read',
+      EMBERMEND_MAGNUS_READER_TOKEN: credential,
+    });
+    assert.deepEqual(await runtime.tools.call('embermend_findings', {}, 'direct', AbortSignal.timeout(5000)), { ok: true, value: { findings: [] } });
+    assert.deepEqual(calls, ['https://ops.example.com:4000/api/v1/embermend-read/findings']);
+    for (const context of ['direct', 'peer', 'scheduled'] as const) {
+      assert.ok(runtime.tools.list(context).some(tool => tool.name === 'embermend_findings'));
+      assert.ok(runtime.tools.list(context).filter(tool => tool.name.startsWith('embermend_')).every(tool => tool.effect === 'read'));
+    }
+  } finally { runtime.close(); await rm(dir, { recursive: true, force: true }); }
+});
+
 test('the actual Ardent runtime preserves ingress prefixes and limits its OAuth request', async t => {
   const calls: { url: string; body: string | undefined; authorization: string | null }[] = [];
   t.mock.method(globalThis, 'fetch', async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
