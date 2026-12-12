@@ -207,3 +207,8 @@ exposed-secret occurrence; deleting the literal is insufficient.
   [product specification](docs/PRODUCT_SPECIFICATION.md)
 
 Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+## Community
+
+Ask usage questions and share examples in [Hive Discussions](https://github.com/HiveMagnus/Hive/discussions).
+For a reproducible bug, [open an issue in Embermend](https://github.com/HiveMagnus/Embermend/issues/new/choose).
