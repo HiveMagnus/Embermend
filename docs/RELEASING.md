@@ -14,9 +14,9 @@ under its non-root identity and its scanner/source/preparation protocols are
 tested. Every HIGH and CRITICAL vulnerability, including unfixed findings, blocks
 publication of a version tag. Unfiltered reports are retained.
 
-API and worker use `ghcr.io/cheftaco/embermend:X.Y.Z` with separate `api` and
+API and worker use `ghcr.io/hivemagnus/embermend:X.Y.Z` with separate `api` and
 `worker` commands. The isolated scanner uses
-`ghcr.io/cheftaco/embermend-scanner:X.Y.Z`. Published platform configurations must
+`ghcr.io/hivemagnus/embermend-scanner:X.Y.Z`. Published platform configurations must
 match the actual candidates that passed execution and vulnerability checks.
 Both indexes retain SBOMs, build provenance and GitHub attestations. Existing
 version tags are never overwritten.
@@ -64,7 +64,7 @@ The next `vX.Y.Z` tag then publishes after the GitHub release, once a reviewer a
 Image verification uses the retained digest rather than the mutable locator:
 
 ```bash
-gh attestation verify oci://ghcr.io/cheftaco/embermend@sha256:DIGEST \
+gh attestation verify oci://ghcr.io/hivemagnus/embermend@sha256:DIGEST \
   --repo HiveMagnus/Embermend
 ```
 
