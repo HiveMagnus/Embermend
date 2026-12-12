@@ -1,26 +1,26 @@
 # Embermend
 
-Continuous hardening and vulnerability remediation for Magnus-managed
-infrastructure and applications. Embermend owns security findings, revisioned
-recommendations, authorization policies, and verified outcomes. Magnus owns
-host enrollment, managed execution, resource ownership, and signed receipts.
+Embermend helps administrators review security findings and track fixes on Magnus-managed systems.
 
-The current release is **Embermend 0.9.0**; see the [changelog](CHANGELOG.md) for
-what each release changed. All
-AC-01–AC-24 reference acceptance journeys, recorded against 0.1.0, have retained
-proof in the [acceptance ledger](docs/ACCEPTANCE.md), including native fault
-recovery, the source-to-deployment workflow and combined-store restore.
-The configured production suite has completed scoped assessment; Ubuntu coverage
-remains explicitly partial. Production mutation policies stay disabled.
-There is no standalone host-management mode or direct SSH execution path.
+![Host recommendations and review decisions in Embermend](https://hivemagnus.com/captures/embermend-recommendations.webp)
+
+**Try it on its own.** From a checkout, run the development stack with Docker Compose. It uses simulated identity and fleet services. Keep it on a local development machine.
+
+```sh
+docker compose -f compose.dev.yaml up --build -d
+```
+
+**In Hive 4.** Embermend is an optional Ops service. Magnus manages the hosts.
+
+[Hive:Magnus](https://hivemagnus.com/) · [Embermend guide](https://hivemagnus.com/guides/embermend.md)
 
 ## Install
 
-Use a signed Hive suite release (3.2.2 or later) with Magnus 2.5.0 or newer and its
-explicit Embermend bridge. Embermend is an optional component of the suite; the current
-signed suite release manifest names the Embermend, Magnus and HiveXUI versions it pins, so
-this README does not repeat them. In guided setup, opt into Embermend after selecting
-Magnus or configuring an existing external Magnus. The default is off.
+Use the [signed Hive release](https://github.com/HiveMagnus/Hive/releases) to
+select compatible Embermend, Magnus and HiveXUI versions. The development stack
+uses a simulated fleet. For managed hosts, use Magnus and the Embermend bridge.
+Magnus handles enrollment and execution. Embermend records findings, recommended
+changes, authorizations and verified outcomes.
 
 ```sh
 git clone https://github.com/HiveMagnus/Hive.git hive && cd hive
@@ -207,6 +207,10 @@ exposed-secret occurrence; deleting the literal is insufficient.
   [product specification](docs/PRODUCT_SPECIFICATION.md)
 
 Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+## Release history
+
+The [changelog](CHANGELOG.md) lists changes by release. The [acceptance ledger](docs/ACCEPTANCE.md) records the original AC-01–AC-24 scenarios.
 
 ## Community
 
