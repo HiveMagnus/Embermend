@@ -80,3 +80,13 @@ Environment-file edits do not change an existing container's effective environme
 Apply the owning installer's configuration change so it recreates the API and
 worker, then verify both loaded grants and the absence of enabled mutation policies.
 A container or host restart alone does not reload Compose environment-file values.
+
+## PostgreSQL migration engine
+
+The runtime and scanner images use the same reviewed schema engine. Before
+updating Prisma, match the Hive engine build to the CLI revision and review the
+AMD64 and ARM64 executable hashes in `scripts/install-prisma-engine.mjs` against the
+pinned engine manifests. Both dependency graphs must omit native Zstandard.
+The builder replaces the npm download before copying the app into the runtime.
+The runtime build and release workflow independently check the installed hash
+and CLI revision. A mismatch blocks the release.

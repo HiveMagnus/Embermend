@@ -1,6 +1,6 @@
 {
   "name": "embermend",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "private": true,
   "type": "module",
   "license": "Apache-2.0",
@@ -15,7 +15,7 @@
   "scripts": {
     "build": "npm run build -w @hivemagnus/embermend-contracts -w @hivemagnus/embermend-store -w @hivemagnus/embermend-integrations -w @hivemagnus/embermend-scanner -w @hivemagnus/embermend-core -w @hivemagnus/embermend-ardent-plugin -w @hivemagnus/embermend-runtime",
     "typecheck": "npm run typecheck --workspaces && tsc --noEmit -p tsconfig.test.json",
-    "test": "node --import tsx --test test/*.test.ts && node --test scripts/check-doc-versions.test.mjs",
+    "test": "node --import tsx --test test/*.test.ts && node --test scripts/check-doc-versions.test.mjs scripts/install-prisma-engine.test.mjs",
     "test:integration": "node --import tsx --test test/integration/*.test.ts",
     "db:generate": "prisma generate --config packages/store/prisma.config.ts",
     "db:migrate": "prisma migrate deploy --config packages/store/prisma.config.ts",
