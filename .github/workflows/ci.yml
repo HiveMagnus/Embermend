@@ -19,7 +19,7 @@ jobs:
         node: ['24.22.3', '26.13.1']
     services:
       postgres:
-        image: postgres:18.6-alpine@sha256:123b17998ccaf47e53b502e8c6a1e79afd8f579c6f3eec83c563da026f957395
+        image: mirror.gcr.io/library/postgres:18.6-alpine@sha256:123b17998ccaf47e53b502e8c6a1e79afd8f579c6f3eec83c563da026f957395
         env:
           POSTGRES_USER: embermend
           POSTGRES_PASSWORD: fixture-ci-password-only
@@ -72,11 +72,17 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24.22.3
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
       - name: Validate the local development Compose file
         run: docker compose -f compose.dev.yaml config --quiet
-      - run: docker build --target runtime -t embermend-runtime:ci .
+      - run: docker buildx build --load --target runtime -t embermend-runtime:ci .
       - run: docker run --rm embermend-runtime:ci --version
-      - run: docker build --target scanner -t embermend-scanner:ci .
+      - run: docker buildx build --load --target scanner -t embermend-scanner:ci .
       - name: Verify scanner compiler and isolation-compatible runtime
         run: docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint /usr/bin/node embermend-scanner:ci --input-type=module -e "import ts from 'typescript'; import { realpathSync } from 'node:fs'; if (ts.version !== '6.0.3') process.exit(1); await import('@hivemagnus/embermend-scanner'); if (realpathSync('/usr/bin/node') !== process.execPath || process.getuid() !== 1000) throw new Error('Reviewed worker Node path or owner changed');"
       - name: Exercise scanner broker failures and isolated source/preparation entry commands

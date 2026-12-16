@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-16
+
+- Use a verified Prisma schema engine without embedded Zstandard for container migrations. The database schema and migration files are unchanged.
+
 - Update the HTTP adapter for the API and inference broker to @hono/node-server 2.1.13.
 
 ## [0.9.1] - 2026-12-16

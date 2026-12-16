@@ -61,6 +61,11 @@ jobs:
       - name: Require the exact package version tag
         run: node --input-type=module -e "import fs from 'node:fs'; const v=JSON.parse(fs.readFileSync('package.json')).version; if (!/^\d+\.\d+\.\d+$/.test(v) || process.env.GITHUB_REF_NAME !== 'v'+v) throw new Error('Exact release version tag required');"
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
       - name: Build the native candidate
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -81,6 +86,8 @@ jobs:
         run: |
           test "$(docker image inspect "$CANDIDATE" --format '{{.Architecture}}')" = '${{ matrix.arch }}'
           docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges:true --entrypoint /usr/bin/node "$CANDIDATE" --input-type=module -e 'import ts from "typescript"; import {realpathSync} from "node:fs"; const [major,minor,patch]=process.versions.node.split(".").map(Number); if(process.getuid()!==1000 || ts.version!=="6.0.3" || major!==26 || minor<13 || minor===13 && patch<1 || realpathSync("/usr/bin/node")!==process.execPath) throw new Error("Unreviewed worker runtime");'
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges:true \
+            -v "$PWD/scripts/install-prisma-engine.mjs:/tmp/check.mjs:ro" --entrypoint node "$CANDIDATE" /tmp/check.mjs . --verify
           node test/containers/scanner-protocol.mjs "$CANDIDATE"
           docker image inspect "$CANDIDATE" --format '{{.Id}}' > "$RUNNER_TEMP/validated-config"
       - name: Scan every HIGH and CRITICAL finding before publication
@@ -89,7 +96,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/image-security"
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$RUNNER_TEMP/image-security:/reports" \
-            aquasec/trivy@sha256:be1190afcb28352bfddc4ddeb71470835d16462af68d310f9f4bca710961a41e image \
+            mirror.gcr.io/aquasec/trivy@sha256:be1190afcb28352bfddc4ddeb71470835d16462af68d310f9f4bca710961a41e image \
             --image-src docker --scanners vuln --severity HIGH,CRITICAL --exit-code 1 \
             --format json --output /reports/security.json "$CANDIDATE"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -145,6 +152,11 @@ jobs:
       attestations: write
     steps:
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
       - uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
         with:
           registry: ghcr.io
