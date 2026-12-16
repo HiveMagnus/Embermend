@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Update the HTTP adapter for the API and inference broker to @hono/node-server 2.1.13.
+
 ## [0.9.1] - 2026-12-16
 
 - Refresh the runtime dependency lock to use jose 6.3.0 and test the Ardent plugin against Ardent 3.10.2.
