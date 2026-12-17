@@ -54,6 +54,9 @@ export async function scan(input: ScanRequest, rawFiles: readonly SourceFile[], 
   // Each bounded batch includes the repository relationship index. Cross-batch
   // bodies are explicitly unavailable; coverage never claims whole-program proof.
   const relationshipIndex = indexed.map(file => ({ path: file.path, imports: file.imports, symbols: file.symbols }));
+  // Each candidate is compared against the lines of every indexed file: split each file once.
+  const split = new Map<IndexedFile, string[]>();
+  const lines = (file: IndexedFile): readonly string[] => { let value = split.get(file); if (!value) { value = file.source.split('\n'); split.set(file, value); } return value; };
   for (const file of indexed) {
     if (signal.aborted || Date.parse(request.deadline) <= Date.now()) { failures.push('canceled-or-deadline'); break; }
     if (file.source.length > 48000) { excluded.push({ path: file.path, reason: 'model-context-budget' }); continue; }
@@ -63,10 +66,10 @@ export async function scan(input: ScanRequest, rawFiles: readonly SourceFile[], 
       if (context.length > 90000) { excluded.push({ path: file.path, reason: 'relationship-context-budget' }); continue; }
       const result = modelResult.parse(await model.analyze(SYSTEM, context, signal));
       for (const candidate of result.candidates) {
-        if (candidate.path !== file.path || candidate.line > file.source.split('\n').length) { failures.push(`invalid-model-location:${file.path}`); continue; }
+        if (candidate.path !== file.path || candidate.line > lines(file).length) { failures.push(`invalid-model-location:${file.path}`); continue; }
         const symbol = file.symbols.find(value => value.name === candidate.symbol && candidate.line >= value.line && candidate.line <= value.endLine);
         if (candidate.symbol !== '<module>' && !symbol) { failures.push(`invalid-model-symbol:${file.path}`); continue; }
-        const normalized = file.source.split('\n')[candidate.line - 1]?.trim() ?? '';
+        const normalized = lines(file)[candidate.line - 1]?.trim() ?? '';
         const anchors = file.hints.filter(hint => hint.line === candidate.line && hint.weakness === candidate.weakness);
         const anchor = anchors.length === 1 ? anchors[0]?.syntaxDigest : sha(normalized);
         const assumptions = candidate.assumptions.map(redact);
@@ -75,10 +78,10 @@ export async function scan(input: ScanRequest, rawFiles: readonly SourceFile[], 
         // Count indexed locations, including ones the model did not flag, so a
         // model omission cannot silently merge two independently reachable sinks.
         const matchingLocations = indexed.flatMap(other => {
-          const symbols = symbol ? other.symbols.filter(otherSymbol => otherSymbol.name === symbol.name && otherSymbol.syntaxDigest === symbol.syntaxDigest) : [{ line: 1, endLine: other.source.split('\n').length }];
+          const symbols = symbol ? other.symbols.filter(otherSymbol => otherSymbol.name === symbol.name && otherSymbol.syntaxDigest === symbol.syntaxDigest) : [{ line: 1, endLine: lines(other).length }];
           return symbols.flatMap(otherSymbol => anchors.length === 1
             ? other.hints.filter(hint => hint.syntaxDigest === anchor && hint.weakness === candidate.weakness && hint.line >= otherSymbol.line && hint.line <= otherSymbol.endLine).map(hint => `${other.path}:${hint.line}`)
-            : other.source.split('\n').flatMap((line, index) => line.trim() === normalized && index + 1 >= otherSymbol.line && index + 1 <= otherSymbol.endLine ? [`${other.path}:${index + 1}`] : []));
+            : lines(other).flatMap((line, index) => line.trim() === normalized && index + 1 >= otherSymbol.line && index + 1 <= otherSymbol.endLine ? [`${other.path}:${index + 1}`] : []));
         });
         const ambiguous = new Set(matchingLocations).size > 1;
         if (ambiguous) assumptions.push('Ambiguous semantic anchor: location retained separately; cross-scan matching requires technical review');
@@ -88,7 +91,8 @@ export async function scan(input: ScanRequest, rawFiles: readonly SourceFile[], 
     } catch { failures.push(`analysis-failed:${file.path}`); }
   }
   // Deterministic literal detection retains a reference and digest, never the value.
-  for (const file of files.filter(value => examined.includes(value.path))) {
+  const examinedPaths = new Set(examined);
+  for (const file of files.filter(value => examinedPaths.has(value.path))) {
     const source = ts.createSourceFile(file.path, file.content, ts.ScriptTarget.Latest, true);
     const visit = (node: ts.Node): void => {
       if (ts.isStringLiteral(node) && /(?:gh[pousr]_[A-Za-z0-9_]{16,}|github_pat_[A-Za-z0-9_]{16,}|sk-[A-Za-z0-9_-]{16,}|AKIA[A-Z0-9]{16})/.test(node.text)) {
