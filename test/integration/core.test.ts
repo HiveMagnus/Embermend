@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { z } from 'zod';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { audit, database, digest, claim, enqueue, json, serializeActor } from '@hivemagnus/embermend-store';
-import { Embermend, auditExport, encodeFeedPosition } from '@hivemagnus/embermend-core';
+import { Embermend, auditExport, encodeFeedPosition, prioritize } from '@hivemagnus/embermend-core';
 import { IntegrationError, GitHubClient, type Magnus, type ArtifactPublisher } from '@hivemagnus/embermend-integrations';
 import { buildSchema, receiptSchema, scanRequestSchema, type OperationRequest, type Receipt, type Plan, type Actor } from '@hivemagnus/embermend-contracts';
 import { operator, coordinator, target, finding, occurrence, evidence, plan, policy, now, later, scope } from '../fixtures.js';
@@ -333,6 +333,32 @@ test('PostgreSQL-backed security and execution invariants', async t => {
     const changed = await inventory('fixture-config-changed', 'd', now(), 'f'.repeat(64)); assert.match(JSON.stringify(await reconcileDeploymentInventory(service, operator, changed)), /not-assessed/);
     await service.evidence(operator, { ...evidence(), id: 'fixture-no-resource', content: {} }); assert.match(JSON.stringify(await reconcileDeploymentInventory(service, operator, await service.readEvidence(operator, 'fixture-no-resource'))), /not-assessed/);
     assert.equal(await db.entity.count({ where: { kind: 'container-instance' } }), 2); assert.equal((await service.findings(operator))[0]?.occurrences[0]?.runtimeState, 'affected');
+  });
+  await t.test('Compose inventory finds its target and deployments however many entities the installation holds', async () => {
+    const { service } = await reset(); const provenance = { source: 'fixture', assurance: 'established', evidenceIds: [], observedAt: new Date(Date.now() - 5000).toISOString() };
+    const base = { scope, label: 'Fixture', provenance }; const image = 'registry.example.com/fixture/app@sha256:' + 'a'.repeat(64);
+    await service.entity(operator, { ...base, id: 'fixture-agent', kind: 'management-agent', magnusInstallationId: 'fixture-magnus', magnusAgentId: 'fixture-native-agent', targetIds: ['fixture-node'], capabilities: [], version: 'fixture', lifecycle: 'active' });
+    await service.entity(operator, { ...base, id: 'fixture-artifact-a', kind: 'artifact', digest: 'a'.repeat(64), image, sourceRevisionIds: [], buildRunId: null });
+    await service.entity(operator, { ...base, id: 'fixture-product-deployment', kind: 'deployment', magnusResourceId: 'fixture-deployment', applicationId: 'fixture-app', environment: 'lab', artifactIds: [], targetIds: ['fixture-node'], configurationDigest: 'b'.repeat(64) });
+    // 1,001 applications in the reader's scope whose IDs start with the prefix.
+    const fill = async (prefix: string) => {
+      const rows = Array.from({ length: 1_001 }, (_, n) => { const id = `${prefix}-${String(n).padStart(4, '0')}`; return { id, kind: 'application', stableKey: `application:${scope.installationId}:${id}`, installationId: scope.installationId, data: json({ ...base, id, kind: 'application', owner: null, importance: 'normal', deploymentExpectation: 'unknown', environments: [] }) }; });
+      for (let offset = 0; offset < rows.length; offset += 250) await db.entity.createMany({ data: rows.slice(offset, offset + 250) });
+    };
+    const inventory = async (id: string, timestamp: string) => {
+      await service.evidence(operator, { ...evidence(), id, observedAt: timestamp, source: 'magnus', content: { resources: { 'fixture-deployment': { configurationDigest: 'b'.repeat(64), beforeDigest: 'c'.repeat(64), observedAt: timestamp, instances: [{ id: 'a'.repeat(64), imageId: 'sha256:' + 'e'.repeat(64), imageRef: image, status: 'running', running: true, health: 'healthy', startedAt: timestamp, service: 'web', project: 'fixture' }] } } } });
+      return z.array(z.object({ deploymentId: z.string(), coverage: z.string(), instances: z.array(z.object({ artifactId: z.string() }).loose()) }).loose()).parse(await reconcileDeploymentInventory(service, operator, await service.readEvidence(operator, id)));
+    };
+    const complete = (snapshots: Awaited<ReturnType<typeof inventory>>) => { assert.deepEqual(snapshots.map(item => [item.deploymentId, item.coverage, item.instances.map(instance => instance.artifactId)]), [['fixture-product-deployment', 'complete', ['fixture-artifact-a']]]); };
+    // Between the target and the deployment: the first 1,000 entities hold the target but not its deployment.
+    await fill('fixture-o');
+    const window = (await service.entities(operator)).map(entity => entity.id); assert.ok(window.includes('fixture-node') && !window.includes('fixture-product-deployment'));
+    complete(await inventory('fixture-inventory-past-deployment', now()));
+    // Before everything: the first 1,000 entities hold neither the target nor its deployment.
+    await fill('aaaa-filler');
+    assert.ok(!(await service.entities(operator)).some(entity => entity.id === 'fixture-node'));
+    complete(await inventory('fixture-inventory-past-target', new Date(Date.now() + 1000).toISOString()));
+    assert.equal(await db.entity.count({ where: { kind: 'container-instance' } }), 2);
   });
   await t.test('globally visible endpoints do not reveal or permit adoption of an out-of-scope relationship', async () => {
     const { service } = await reset(); const global = { installationId: scope.installationId, applicationIds: [], targetIds: [] };
@@ -859,6 +885,52 @@ test('PostgreSQL-backed security and execution invariants', async t => {
     const stored = (await service.findings(operator)).map(view => view.finding).filter(item => ['fixture-definition-7000', 'fixture-definition-8000'].includes(item.weakness));
     assert.equal(stored.length, 6);
     for (const item of stored) assert.deepEqual(item.vulnerability?.signals, item.weakness === 'fixture-definition-7000' ? [listed, first] : [], item.weakness);
+  });
+  await t.test('a reported priority above the computed one is stored and explained; a lower one cannot hide a finding', async () => {
+    const { service } = await reset();
+    const stored = async (id: string) => {
+      const value = (await service.findings(operator)).find(view => view.finding.id === id)?.finding; if (!value?.risk) throw new Error('Stored finding with risk factors required');
+      return { priority: value.priority, factors: value.risk.factors };
+    };
+    const ingest = async (id: string, identity: string, priority: number) => { await service.finding(operator, { ...finding(), id, identity, priority }, { ...occurrence(), id: `${id}-occurrence`, findingId: id }); return stored(id); };
+    const sum = (factors: readonly { points: number }[]) => factors.reduce((total, item) => total + item.points, 0);
+    // The fixture: a medium hardening finding, no exposure evidence, an application of unknown importance.
+    const computed = prioritize(finding(), now(), 'unknown').priority; assert.ok(computed > 0 && computed < 90);
+    const low = await ingest('fixture-reported-low', 'b'.repeat(64), 0);
+    assert.equal(low.priority, computed, 'a reported priority below the computed one is not stored'); assert.equal(sum(low.factors), computed); assert.ok(low.factors.every(item => item.reason !== 'reported-priority'));
+    const high = await ingest('fixture-reported-high', 'c'.repeat(64), 90);
+    assert.equal(high.priority, 90, 'a higher reported priority is stored'); assert.deepEqual(high.factors.at(-1), { reason: 'reported-priority', points: 90 - computed }); assert.equal(sum(high.factors), 90);
+    // An assessment's own weighting is stored when it is higher: high severity (70), plus 10 for a fresh KEV listing.
+    const system: Actor = { id: 'worker:fixture-priority-job', kind: 'integration', permissions: new Set(['read', 'evidence', 'ingest']), scope };
+    const advisory = (index: number) => ({ definitionId: `fixture-priority-${index}`, title: `Fixture advisory ${index}`, severity: 'High', references: [], cves: [`CVE-2026-${50000 + index}`], packages: [{ name: `fixture-priority-package-${index}`, installedVersion: '1.0', architecture: 'amd64', fixedVersions: ['1.1'] }], vendorDecision: 'affected' });
+    const advisories = [advisory(1), advisory(2)];
+    const result = { ubuntuOval: { engine: 'fixture-engine', engineVersion: '1', vendor: 'ubuntu', platform: 'ubuntu-24.04', observedAt: now(), coverage: 'complete', failures: [], feed: { url: 'https://feeds.example.com/oval.xml', generatedAt: now(), sha256: 'b'.repeat(64) }, advisories, definitionCount: advisories.length, resultSha256: 'c'.repeat(64) } };
+    const listed = { cve: 'CVE-2026-50001', kev: { listed: true, catalogVersion: 'fixture-catalog', publishedAt: now(), addedOn: null, stale: false }, epss: null, failures: [] };
+    await ingestVulnerabilities(service, system, vulnerabilityAssessmentSchema.parse({ id: 'fixture-priority', scope, targetId: 'fixture-node', kind: 'ubuntu', imageRef: null, deadline: later() }), result, 'fixture-priority-operation', { signals: async () => [listed] });
+    const priorities = new Map((await service.findings(operator)).map(view => [view.finding.weakness, view.finding.priority]));
+    assert.equal(priorities.get('fixture-priority-1'), 80); assert.equal(priorities.get('fixture-priority-2'), 70);
+  });
+  await t.test('one vulnerability assessment downloads the KEV catalog once for all of its CVE lookup batches', async () => {
+    const { service } = await reset();
+    const system: Actor = { id: 'worker:fixture-kev-job', kind: 'integration', permissions: new Set(['read', 'evidence', 'ingest']), scope };
+    const cve = (index: number) => `CVE-2026-${60000 + index}`;
+    // 201 CVEs: three lookup batches of at most 100.
+    const advisories = Array.from({ length: 201 }, (_, index) => ({ definitionId: `fixture-kev-${index}`, title: `Fixture advisory ${index}`, severity: 'Medium', references: [], cves: [cve(index)], packages: [{ name: `fixture-kev-package-${index}`, installedVersion: '1.0', architecture: 'amd64', fixedVersions: ['1.1'] }], vendorDecision: 'affected' }));
+    const result = { ubuntuOval: { engine: 'fixture-engine', engineVersion: '1', vendor: 'ubuntu', platform: 'ubuntu-24.04', observedAt: now(), coverage: 'complete', failures: [], feed: { url: 'https://feeds.example.com/oval.xml', generatedAt: now(), sha256: 'b'.repeat(64) }, advisories, definitionCount: advisories.length, resultSha256: 'c'.repeat(64) } };
+    // The first and the last CVE are in different batches and both in the one catalog.
+    const catalog = { catalogVersion: 'fixture-catalog', dateReleased: now(), vulnerabilities: [cve(0), cve(200)].map(cveID => ({ cveID, dateAdded: now().slice(0, 10) })) };
+    const fetched: string[] = []; const original = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : input);
+      if (url.hostname === 'www.cisa.gov') { fetched.push('kev'); return Response.json(catalog); }
+      if (url.hostname === 'api.first.org') { fetched.push('epss'); return Response.json({ status: 'OK', data: [] }); }
+      return original(input, init);
+    };
+    const ingested = await ingestVulnerabilities(service, system, vulnerabilityAssessmentSchema.parse({ id: 'fixture-kev-once', scope, targetId: 'fixture-node', kind: 'ubuntu', imageRef: null, deadline: later() }), result, 'fixture-kev-once-operation').finally(() => { globalThis.fetch = original; });
+    assert.equal(ingested.count, 201);
+    assert.equal(fetched.filter(item => item === 'kev').length, 1, 'one KEV catalog download for three lookup batches'); assert.equal(fetched.filter(item => item === 'epss').length, 3);
+    const listed = (await service.findings(operator)).filter(view => view.finding.vulnerability?.signals.some(item => item.kev?.listed)).map(view => view.finding.weakness).sort();
+    assert.deepEqual(listed, ['fixture-kev-0', 'fixture-kev-200']);
   });
 
   await t.test('failed canary verification pauses a waiting campaign before another native dispatch', async () => {

@@ -15,14 +15,29 @@ export function normalizeThreatSignals(cves: readonly string[], rawKev: unknown,
     return { cve: id, kev: catalog ? { listed: Boolean(entry), catalogVersion: catalog.catalogVersion, publishedAt: catalog.dateReleased, addedOn: entry?.dateAdded ?? null, stale: now.getTime() - Date.parse(catalog.dateReleased) > 7 * 86400000 || Date.parse(catalog.dateReleased) > now.getTime() + 120000 } : null, epss: forecast ? { score: forecast.epss, percentile: forecast.percentile, date: forecast.date, stale: now.getTime() - Date.parse(forecast.date) > 3 * 86400000 || Date.parse(forecast.date) > now.getTime() + 86400000, meaning: 'CVE exploitation forecast; not an asset compromise probability' } : null, failures };
   });
 }
-/** Public feed access never receives product or provider credentials. Unavailable
- * data remains unknown and cannot lower priority or establish a clean result. */
-export async function threatSignals(cves: readonly string[], signal?: AbortSignal): Promise<ThreatSignals[]> {
-  if (!cves.length) return [];
-  const ids = [...new Set(cves.map(value => cve.parse(value)))]; if (ids.length > 100) throw new Error('Threat enrichment batch exceeds 100 CVEs');
+/** One public feed document, or null when it cannot be read within 15 seconds. */
+async function feed(url: string, signal?: AbortSignal): Promise<unknown> {
   const timeout = AbortSignal.timeout(15000); const bounded = signal ? AbortSignal.any([signal, timeout]) : timeout;
-  const get = async (url: string): Promise<unknown> => { try { const response = await fetch(url, { redirect: 'error', signal: bounded }); return response.ok ? await responseJson(response) : null; } catch { return null; } };
-  const results = await Promise.allSettled([get('https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json'), get('https://api.first.org/data/v1/epss?cve=' + ids.map(encodeURIComponent).join(','))]);
-  const kev = results[0]?.status === 'fulfilled' ? results[0].value : null; const epss = results[1]?.status === 'fulfilled' ? results[1].value : null;
-  return normalizeThreatSignals(ids, kev, epss);
+  try { const response = await fetch(url, { redirect: 'error', signal: bounded }); return response.ok ? await responseJson(response) : null; } catch { return null; }
+}
+/**
+ * A threat-signal lookup for one assessment, called with batches of at most 100 CVEs. The CISA
+ * KEV catalog is one document for every CVE: it is downloaded on the first lookup and reused
+ * for every later batch. EPSS is asked for each batch's CVEs. Public feed access never receives
+ * product or provider credentials. Unavailable data remains unknown and cannot lower priority
+ * or establish a clean result.
+ */
+export function threatSignalLookup(signal?: AbortSignal): (cves: readonly string[]) => Promise<ThreatSignals[]> {
+  let kev: Promise<unknown> | undefined;
+  return async cves => {
+    if (!cves.length) return [];
+    const ids = [...new Set(cves.map(value => cve.parse(value)))]; if (ids.length > 100) throw new Error('Threat enrichment batch exceeds 100 CVEs');
+    kev ??= feed('https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json', signal);
+    const [catalog, epss] = await Promise.all([kev, feed('https://api.first.org/data/v1/epss?cve=' + ids.map(encodeURIComponent).join(','), signal)]);
+    return normalizeThreatSignals(ids, catalog, epss);
+  };
+}
+/** Threat signals for one batch of at most 100 CVEs, downloading the KEV catalog for this batch alone. Use `threatSignalLookup` for several batches. */
+export async function threatSignals(cves: readonly string[], signal?: AbortSignal): Promise<ThreatSignals[]> {
+  return threatSignalLookup(signal)(cves);
 }

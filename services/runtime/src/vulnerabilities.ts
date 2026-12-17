@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { vulnerabilityAssessmentSchema, type Actor, type Finding, type Coverage } from '@hivemagnus/embermend-contracts';
 import { digest } from '@hivemagnus/embermend-store';
-import { threatSignals } from '@hivemagnus/embermend-integrations';
+import { threatSignalLookup, type threatSignals } from '@hivemagnus/embermend-integrations';
 import type { Embermend } from '@hivemagnus/embermend-core';
 import { logger } from './log.js';
 
@@ -36,7 +36,9 @@ export function boundAdvisories(advisories: readonly Advisory[], limits: Vulnera
 }
 export async function ingestVulnerabilities(service: Embermend, actor: Actor, request: z.infer<typeof vulnerabilityAssessmentSchema>, raw: Record<string, unknown>, operationId: string, options: { limits?: VulnerabilityLimits; signals?: typeof threatSignals } = {}) {
   const result = assessmentSchema.parse(request.kind === 'ubuntu' ? raw['ubuntuOval'] : raw['imageVulnerabilities']);
-  const limits = options.limits ?? VULNERABILITY_LIMITS; const lookup = options.signals ?? threatSignals;
+  const limits = options.limits ?? VULNERABILITY_LIMITS;
+  // One lookup for the whole result: the KEV catalog is downloaded once, however many batches follow.
+  const lookup = options.signals ?? threatSignalLookup();
   const bounded = boundAdvisories(result.advisories, limits);
   const subject = request.targetId; const scope = { ...request.scope, targetIds: [subject] }; const evidenceId = digest(['vulnerability-evidence', operationId]);
   await service.evidence(actor, { id: evidenceId, scope, subjectId: subject, method: request.kind === 'ubuntu' ? 'ubuntu-oval.v1' : 'image-vulnerabilities.v1', observedAt: result.observedAt, digest: digest(result), content: result, sensitivity: 'ordinary', source: 'magnus' });
