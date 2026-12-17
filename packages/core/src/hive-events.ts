@@ -109,14 +109,10 @@ class Deriver {
     for (const id of targetIds.slice(0, 100)) { const node = await this.node(id); if (!node) return null; nodes.add(node); }
     return nodes.size === 1 ? [...nodes][0] ?? null : null;
   }
+  /** From the plan's first 200 findings, read in one query. */
   private async severity(plan: Plan): Promise<HiveEventSeverity> {
-    const findings: Finding[] = [];
-    for (const id of plan.findingIds.slice(0, 200)) {
-      const row = await this.db.finding.findUnique({ where: { id } });
-      const parsed = row ? findingSchema.safeParse(row.data) : null;
-      if (parsed?.success) findings.push(parsed.data);
-    }
-    return recommendationSeverity(findings);
+    const rows = await this.db.finding.findMany({ where: { id: { in: plan.findingIds.slice(0, 200) } } });
+    return recommendationSeverity(rows.flatMap(row => { const parsed = findingSchema.safeParse(row.data); return parsed.success ? [parsed.data] : []; }));
   }
 
   /** The event for an audit row, or null when the row is not notable or not visible to this actor. */

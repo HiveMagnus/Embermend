@@ -625,7 +625,7 @@ export class Embermend {
     const jobs = new Map<string, TimelineEntry['jobs']>(); const revisionOf = new Map(readable.map(({ row, plan }) => [row.id, plan.revision]));
     const publications = new Map<string, Awaited<ReturnType<Database['publication']['findMany']>>>();
     const executions = new Map<string, Awaited<ReturnType<Database['execution']['findMany']>>>();
-    const push = <T>(map: Map<string, T[]>, key: string, value: T): void => { map.set(key, [...map.get(key) ?? [], value]); };
+    const push = <T>(map: Map<string, T[]>, key: string, value: T): void => { const list = map.get(key); if (list) list.push(value); else map.set(key, [value]); };
     for (const batch of chunks(ids)) {
       // The 100 newest campaign jobs of each plan, through the partial index on payload->>'planId'.
       const recent: unknown = await this.db.$queryRaw`SELECT id FROM (SELECT id, row_number() OVER (PARTITION BY payload->>'planId' ORDER BY "createdAt" DESC) AS n FROM "Job" WHERE kind = 'campaign' AND payload->>'planId' IN (${Prisma.join(batch)})) ranked WHERE n <= 100`;
