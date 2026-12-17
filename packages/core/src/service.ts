@@ -8,7 +8,6 @@ import { matchesPath, safePath } from '@hivemagnus/embermend-scanner';
 import { DomainError, requirePermission, requireJobRecovery, requireActionPermission, validateAction, policyCovers, assertTarget } from './authorization.js';
 import { prioritize } from './priority.js';
 import { verifiedOccurrence } from './verification.js';
-
 import { admitOwnershipRecovery } from './ownership-recovery.js';
 import { admitDeployment } from './deployment.js';
 import { Records } from './records.js';
@@ -460,7 +459,7 @@ export class Embermend {
     const payload = z.object({ planId: z.string(), revision: z.number().int(), scope: scopeSchema }).strict().parse(job.payload);
     if (payload.planId !== plan.id || payload.revision !== plan.revision || digest(payload.scope) !== digest(plan.scope)) throw new DomainError('CAMPAIGN_JOB_BINDING_CHANGED');
   }
-  private async requireActionVerifications(tx: Transaction, executor: Actor, action: import('@hivemagnus/embermend-contracts').Action, after: Date): Promise<void> {
+  private async requireActionVerifications(tx: Transaction, executor: Actor, action: Action, after: Date): Promise<void> {
     for (const id of action.verificationIds) {
       const row = await tx.verification.findUnique({ where: { id } });
       if (!row) throw new DomainError('ACTION_VERIFICATION_REQUIRED');

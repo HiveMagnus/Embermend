@@ -12,7 +12,7 @@ async function scopes(ids: readonly string[], load: (batch: string[]) => Promise
  * Application-wide findings do not grant access to every host occurrence. Subjects and evidence
  * are read in batches, not once per occurrence.
  */
-export async function visibleOccurrences(db: Database, actor: Actor, occurrences: readonly Occurrence[]): Promise<Occurrence[]> {
+async function visibleOccurrences(db: Database, actor: Actor, occurrences: readonly Occurrence[]): Promise<Occurrence[]> {
   const subjects = await scopes(occurrences.map(occurrence => occurrence.subjectId), async batch => (await db.entity.findMany({ where: { id: { in: batch } } })).map(row => [row.id, entitySchema.parse(row.data).scope]));
   // Legacy observations can precede subject reconciliation. In that case
   // require readable evidence rather than inferring access from the finding.
