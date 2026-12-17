@@ -27,7 +27,7 @@
     "@hivemagnus/embermend-core": "0.10.0",
     "@hivemagnus/embermend-integrations": "0.10.0",
     "@hivemagnus/embermend-store": "0.10.0",
-    "@hivemagnus/hive-common": "0.12.2",
+    "@hivemagnus/hive-common": "0.13.1",
     "@hono/node-server": "2.1.13",
     "hono": "4.13.22",
     "zod": "4.6.7"
