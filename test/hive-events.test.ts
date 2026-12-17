@@ -19,6 +19,8 @@ test('event keys are stable and always fit a HiveEvent ID', () => {
   const unsafe = 'plan with spaces/and:colons';
   assert.equal(eventKey(unsafe), eventKey(unsafe));
   assert.match(eventKey(unsafe), /^h-[a-f0-9]{32}$/);
+  // Event IDs must not change between releases: the digest is the SHA-256 of the record ID.
+  assert.equal(eventKey(unsafe), 'h-c3db38b2d5d5317805c1c0c92ed40d67');
   assert.match(eventKey('x'.repeat(200)), /^h-[a-f0-9]{32}$/);
 });
 
