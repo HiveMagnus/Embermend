@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Deployment inventory finds the target and its deployments however many entities the installation holds. It read only the first 1000 entities by ID, so in a larger installation a target, deployment or artifact past them was missed and the assessment recorded no deployment snapshot, without an error. The target, deployments and artifacts are now read directly, under the same scope checks.
+- A finding's reported priority is no longer thrown away. Embermend stored only its own computed priority, so the priority an assessment set (for example a vulnerability assessment's extra weight for a fresh KEV listing or a high EPSS score) was lost. The computed priority is now the floor, and a higher reported priority is stored with the difference listed as the factor `reported-priority`. A lower reported priority cannot lower a finding below the computed one. Findings get their new priority when they are next observed. See [finding priority](docs/OPERATIONS.md#finding-priority).
+- A vulnerability assessment downloads the CISA KEV catalog once. It downloaded the whole catalog again for every 100 CVEs, up to 10 times for one result. `@hivemagnus/embermend-integrations` adds `threatSignalLookup()`, which reuses one catalog download for every batch; `threatSignals()` keeps its signature and behaviour.
+
 ## [0.9.2] - 2026-12-16
 
 - Use a verified Prisma schema engine without embedded Zstandard for container migrations. The database schema and migration files are unchanged.

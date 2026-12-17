@@ -116,6 +116,20 @@ has the dropped counts under `limited`, and the worker logs
 `vulnerabilities.result_limited`. Treat such a result as a reason to look at the host:
 an ordinary host reports a few hundred advisories at most.
 
+One result downloads the CISA KEV catalog once and asks FIRST EPSS about its CVEs in
+batches of 100. A feed that cannot be read leaves the signal unknown; it never lowers a
+priority.
+
+## Finding priority
+
+Embermend computes each finding's priority from its severity, exposure, application
+importance, age, fix availability and dated KEV and EPSS signals, and lists each part in
+the finding's `risk.factors`. That computed priority is the lowest a finding is stored
+with: whoever reports a finding cannot hide it with a lower number. A higher reported
+priority, such as a vulnerability assessment's own weighting of severity and threat
+signals, is stored instead, and the difference is listed as the factor
+`reported-priority`, so the factors always add up to the stored priority.
+
 ## Operator authority from Oathweave roles
 
 `EMBERMEND_AUTHORITY_SOURCE` chooses where operator authority comes from. `grants` (the

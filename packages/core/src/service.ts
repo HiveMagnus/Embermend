@@ -6,7 +6,7 @@ import { audit, digest, enqueue, json, lock, within, Prisma, type Database, type
 import { redactObject, redact, IntegrationError, githubMergeOperationSchema, publicationDescriptorSchema, publicationResultSchema, type ArtifactPublisher, type PublicationDescriptor, type GitHubMergeOperation, type Magnus, type GitHubClient } from '@hivemagnus/embermend-integrations';
 import { matchesPath, safePath } from '@hivemagnus/embermend-scanner';
 import { DomainError, requirePermission, requireJobRecovery, requireActionPermission, validateAction, policyCovers, assertTarget } from './authorization.js';
-import { prioritize } from './priority.js';
+import { prioritize, storedPriority } from './priority.js';
 import { verifiedOccurrence } from './verification.js';
 import { admitOwnershipRecovery } from './ownership-recovery.js';
 import { admitDeployment } from './deployment.js';
@@ -201,7 +201,7 @@ export class Embermend {
       const selectedRisk = value.risk ?? oldFinding?.risk;
       for (const evidenceId of selectedRisk?.evidenceIds ?? []) { const row = await tx.evidence.findUnique({ where: { id: evidenceId } }); if (!row || !within(value.scope, evidenceSchema.parse(row.data).scope)) throw new DomainError('PRIORITY_EVIDENCE_SCOPE'); }
       if (selectedRisk && selectedRisk.exposure !== 'unknown' && !selectedRisk.evidenceIds.length) throw new DomainError('EXPOSURE_CLASSIFICATION_REQUIRES_EVIDENCE');
-      const priority = prioritize({ ...value, ...(selectedRisk ? { risk: selectedRisk } : {}) }, oldFinding?.risk?.firstSeenAt ?? existing?.createdAt.toISOString() ?? new Date().toISOString(), importance);
+      const priority = storedPriority(value.priority, prioritize({ ...value, ...(selectedRisk ? { risk: selectedRisk } : {}) }, oldFinding?.risk?.firstSeenAt ?? existing?.createdAt.toISOString() ?? new Date().toISOString(), importance));
       const persisted = { ...value, ...priority, id, validity: value.validity === 'candidate' && oldFinding ? oldFinding.validity : value.validity, evidenceIds: [...new Set([...(oldFinding?.evidenceIds ?? []), ...value.evidenceIds])] };
       await tx.finding.upsert({ where: { id }, create: { id, installationId: value.scope.installationId, identity: value.identity, data: json(persisted) }, update: { data: json(persisted) } });
       await tx.occurrence.upsert({ where: { id: next.id }, create: { id: next.id, findingId: id, subjectId: next.subjectId, data: json(next) }, update: { data: json(next) } });
