@@ -3,9 +3,9 @@ import { redact, redactText } from '@hivemagnus/hive-common/log';
 import { z } from 'zod';
 import { entitySchema, hiveAuditRecordSchema, type Actor, type HiveAuditRecord } from '@hivemagnus/embermend-contracts';
 import type { Database } from '@hivemagnus/embermend-store';
-import { DomainError } from './authorization.js';
-import { createHash } from 'node:crypto';
 import { auditExportPage, decodeAuditCursor, validateHiveAuditRecord } from '@hivemagnus/hive-common/audit';
+import { sha256Hex } from '@hivemagnus/hive-common/secrets';
+import { DomainError } from './authorization.js';
 
 /**
  * The suite audit export. Every committed Embermend audit row becomes one HiveAuditRecord,
@@ -77,7 +77,7 @@ export function auditDetails(row: Pick<ExportedAuditRow, 'details' | 'installati
 
 export function auditRecord(row: ExportedAuditRow, resolve?: AuditExportOptions['actorKind'], nodeId?: string): HiveAuditRecord {
   const record = {
-    id: `embermend:audit:${NATIVE_ID.test(row.id) ? row.id : `h-${createHash('sha256').update(row.id).digest('hex')}`}`,
+    id: `embermend:audit:${NATIVE_ID.test(row.id) ? row.id : `h-${sha256Hex(row.id)}`}`,
     product: 'embermend' as const,
     occurredAt: row.createdAt.toISOString(),
     action: auditAction(row.operation),

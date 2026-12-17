@@ -1,6 +1,6 @@
-import { createHash } from 'node:crypto';
 import type { JWTVerifyGetKey } from 'jose';
 import { createOathweaveVerifier, createServiceTokenProvider, isOathweaveError, statusForReason, type ServiceTokenProvider } from '@hivemagnus/hive-common/oathweave';
+import { sha256Hex } from '@hivemagnus/hive-common/secrets';
 import { z } from 'zod';
 import { roleAuthority, type AccountLookup, type RoleScopes } from './oathweave-roles.js';
 import { capabilitySchema, operationRequestSchema, receiptSchema, permissions, operatorOnlyPermissions, scopeSchema, jsonObject, type Actor, type OperationRequest, type Permission, type Receipt } from '@hivemagnus/embermend-contracts';
@@ -161,7 +161,7 @@ export function redactObject(value: unknown): z.infer<typeof jsonObject> {
   };
   return jsonObject.parse(sanitize(jsonObject.parse(value)));
 }
-export const textDigest = (value: string): string => createHash('sha256').update(value).digest('hex');
+export const textDigest = (value: string): string => sha256Hex(value);
 
 export interface Model { ref: string; local: boolean; analyze(system: string, content: string, signal: AbortSignal): Promise<unknown> }
 export class OpenAICompatibleModel implements Model {

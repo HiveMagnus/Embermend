@@ -20,7 +20,7 @@ export const githubMergeOperationSchema = z.discriminatedUnion('state', [
   z.object({ ...mergeIdentity, state: z.literal('failed'), requestId: z.uuid().nullable(), commit: z.null() }).strict(),
 ]);
 export type GitHubMergeOperation = z.infer<typeof githubMergeOperationSchema>;
-export const githubBuildRunSchema = z.object({
+const githubBuildRunSchema = z.object({
   id: z.number().int().positive(), run_attempt: z.number().int().positive(), workflow_id: z.number().int().positive(), path: z.string(),
   head_sha: revision, head_branch: z.string().nullable(), status: buildSchema.shape.status, conclusion: buildSchema.shape.conclusion,
   html_url: z.url(), updated_at: z.iso.datetime({ offset: true }),

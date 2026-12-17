@@ -47,16 +47,20 @@ export async function ingestVulnerabilities(service: Embermend, actor: Actor, re
   // A result that was cut did not examine everything it reported: partial, whatever the host said.
   const coverage: Coverage = { status: bounded.failures.length && result.coverage === 'complete' ? 'partial' : result.coverage, requested: [subject], examined: [subject], excluded: [], failures: [...failures, ...result.failures.map(item => item.slice(0, 200)).filter(Boolean)].slice(0, 100), mode: 'full', observedAt: result.observedAt };
   let count = 0;
-  for (const advisory of bounded.advisories) for (const pkg of advisory.packages) {
-    const identity = digest([request.kind, subject, advisory.definitionId, pkg.name, pkg.architecture]);
-    const selected = signals.filter(item => advisory.cves.includes(item.cve));
+  for (const advisory of bounded.advisories) {
+    // Computed once per advisory: the same for each of its packages.
+    const advisoryCves = new Set(advisory.cves);
+    const selected = signals.filter(item => advisoryCves.has(item.cve));
     const severity = severityOf(advisory.severity);
     // Enrichment can raise an assessment priority. Missing or stale threat feeds
     // cannot turn a vendor finding into a negative decision.
     const base = severity === 'critical' ? 85 : severity === 'high' ? 70 : severity === 'medium' ? 45 : 25;
     const priority = Math.min(100, base + (selected.some(item => item.kev?.listed && !item.kev.stale) ? 10 : 0) + (selected.some(item => item.epss && !item.epss.stale && item.epss.score >= 0.1) ? 5 : 0));
-    const finding: Finding = { id: identity, identity, scope, kind: request.kind === 'ubuntu' ? 'os-package' : 'image', component: subject, weakness: advisory.definitionId, title: advisory.title, severity, confidence: 1, validity: 'validated', rationale: 'Vendor applicability evaluated by the recorded engine against the observed package. Coverage and feed freshness remain separate from validity.', evidenceIds: [evidenceId], classifications: advisory.cves, priority, vulnerability: { advisoryId: advisory.definitionId, cves: advisory.cves, packageName: pkg.name, installedVersion: pkg.installedVersion, fixedVersions: pkg.fixedVersions, vendor: result.vendor, feedDigest: result.feed.sha256, feedGeneratedAt: result.feed.generatedAt, engineVersion: result.engineVersion, vendorDecision: 'affected', signals: selected } };
-    await service.finding(actor, finding, { id: digest([identity, request.imageRef]), findingId: identity, subjectId: subject, branch: null, revision: null, artifactDigest: request.imageRef?.split('@sha256:')[1] ?? null, sourceState: 'not-applicable', runtimeState: 'affected', coverage, evidenceIds: [evidenceId], recurrenceOf: null }); count++;
+    for (const pkg of advisory.packages) {
+      const identity = digest([request.kind, subject, advisory.definitionId, pkg.name, pkg.architecture]);
+      const finding: Finding = { id: identity, identity, scope, kind: request.kind === 'ubuntu' ? 'os-package' : 'image', component: subject, weakness: advisory.definitionId, title: advisory.title, severity, confidence: 1, validity: 'validated', rationale: 'Vendor applicability evaluated by the recorded engine against the observed package. Coverage and feed freshness remain separate from validity.', evidenceIds: [evidenceId], classifications: advisory.cves, priority, vulnerability: { advisoryId: advisory.definitionId, cves: advisory.cves, packageName: pkg.name, installedVersion: pkg.installedVersion, fixedVersions: pkg.fixedVersions, vendor: result.vendor, feedDigest: result.feed.sha256, feedGeneratedAt: result.feed.generatedAt, engineVersion: result.engineVersion, vendorDecision: 'affected', signals: selected } };
+      await service.finding(actor, finding, { id: digest([identity, request.imageRef]), findingId: identity, subjectId: subject, branch: null, revision: null, artifactDigest: request.imageRef?.split('@sha256:')[1] ?? null, sourceState: 'not-applicable', runtimeState: 'affected', coverage, evidenceIds: [evidenceId], recurrenceOf: null }); count++;
+    }
   }
   if (bounded.failures.length) logger.warn('vulnerabilities.result_limited', { targetId: subject, kept: count, advisoriesDropped: bounded.dropped.advisories, packagesDropped: bounded.dropped.packages, cvesDropped: bounded.dropped.cves });
   return { evidenceId, count, coverage, enrichmentFailures: signals.filter(item => item.failures.length).length, ...(failures.length ? { limited: { ...bounded.dropped, cvesNotEnriched: allCves.length - cves.length } } : {}) };

@@ -3,7 +3,8 @@ import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 import { readFile } from 'node:fs/promises';
 import type { Actor } from '@hivemagnus/embermend-contracts';
-import { VERSION, scheduleFilterSchema } from '@hivemagnus/embermend-contracts';
+import { VERSION, policySchema, scheduleFilterSchema } from '@hivemagnus/embermend-contracts';
+import { within } from '@hivemagnus/embermend-store';
 import { DomainError, LEGACY_LIST_LIMITS, LIST_DEFAULT_LIMIT, LIST_MAX_LIMIT, auditExport, auditExportInstallation, hiveEventFeed, requirePermission, type Embermend, type ListQuery, type Page } from '@hivemagnus/embermend-core';
 import type { Context } from 'hono';
 import { parseFeedQuery } from '@hivemagnus/hive-common/events';
@@ -90,7 +91,6 @@ export function createApi(service: Embermend, authenticate: Authenticate, option
     await service.db.$queryRaw`SELECT 1`;
     try {
       const all = await service.magnus.capabilities();
-      const { within } = await import('@hivemagnus/embermend-store');
       const capabilities = { ...all, ...(all.agents ? { agents: all.agents.filter(agent => within(actor.scope, agent.scope)) } : {}), targets: all.targets.filter(target => within(actor.scope, target.scope)) };
       const eligibleTargets = capabilities.targets.filter(target => target.kind === 'target' && target.enrollment === 'enrolled' && target.lifecycle === 'active' && Date.now() - Date.parse(target.lastSeenAt) <= 120000 && Date.now() - Date.parse(target.lastSeenAt) >= -120000 && target.capabilities.includes('embermend:inventory.v1')).length;
       const assessmentReady = eligibleTargets > 0 && Date.now() - Date.parse(all.observedAt) <= 120000 && Date.now() - Date.parse(all.observedAt) >= -120000;
@@ -99,7 +99,7 @@ export function createApi(service: Embermend, authenticate: Authenticate, option
   });
   app.get('/api/v1/entities', c => list(c, LEGACY_LIST_LIMITS.entities, query => service.entitiesPage(c.get('actor'), query)));
   app.get('/api/v1/openapi.json', async c => { const actor = c.get('actor'); requirePermission(actor, 'read', actor.scope); return c.json(JSON.parse(await readFile(new URL('../../../packages/contracts/openapi.json', import.meta.url), 'utf8'))); });
-  app.get('/api/v1/policies', async c => { const actor = c.get('actor'); requirePermission(actor, 'read', actor.scope); const { policySchema } = await import('@hivemagnus/embermend-contracts'); const { within } = await import('@hivemagnus/embermend-store'); return c.json((await service.db.policy.findMany({ where: { installationId: actor.scope.installationId } })).map(row => policySchema.parse(row.data)).filter(policy => within(actor.scope, policy.scope))); });
+  app.get('/api/v1/policies', async c => { const actor = c.get('actor'); requirePermission(actor, 'read', actor.scope); return c.json((await service.db.policy.findMany({ where: { installationId: actor.scope.installationId } })).map(row => policySchema.parse(row.data)).filter(policy => within(actor.scope, policy.scope))); });
   app.get('/api/v1/access', c => { const actor = c.get('actor'); requirePermission(actor, 'read', actor.scope); return c.json({ actorId: actor.id, kind: actor.kind, permissions: [...actor.permissions], scope: actor.scope }); });
   app.post('/api/v1/entities', async c => c.json(await service.entity(c.get('actor'), await c.req.json()), 201));
   app.post('/api/v1/relationships', async c => c.json({ id: await service.records.relationship(c.get('actor'), await c.req.json()) }, 201));
@@ -167,6 +167,11 @@ export function createApi(service: Embermend, authenticate: Authenticate, option
   app.get('/api/v1/operations/:id', async c => c.json(await service.reconcile(c.get('actor'), c.req.param('id'))));
   app.post('/api/v1/verifications', async c => c.json({ id: await service.verify(c.get('actor'), await c.req.json()) }, 201));
   app.post('/api/v1/exceptions', async c => c.json({ id: await service.exception(c.get('actor'), await c.req.json()) }, 201));
-  app.get('/api/v1/export', async c => c.json({ generatedAt: new Date().toISOString(), entities: await service.entities(c.get('actor')), findings: await service.findings(c.get('actor')), campaigns: await service.timeline(c.get('actor')) }));
+  app.get('/api/v1/export', async c => {
+    const actor = c.get('actor'); const generatedAt = new Date().toISOString();
+    // Three independent reads of the same scope.
+    const [entities, findings, campaigns] = await Promise.all([service.entities(actor), service.findings(actor), service.timeline(actor)]);
+    return c.json({ generatedAt, entities, findings, campaigns });
+  });
   return app;
 }

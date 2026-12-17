@@ -1,7 +1,7 @@
-import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { compareFeedPositions, isAfterFeedPosition, validateHiveEvent, type FeedPosition, type HiveEvent, type HiveEventSeverity, type Page } from '@hivemagnus/hive-common/contracts';
 import { decodeCursor, encodeCursor, feedPage } from '@hivemagnus/hive-common/events';
+import { sha256Hex } from '@hivemagnus/hive-common/secrets';
 import { entitySchema, findingSchema, planSchema, type Actor, type Finding, type Plan } from '@hivemagnus/embermend-contracts';
 import { within, type Database } from '@hivemagnus/embermend-store';
 import { DomainError, requirePermission } from './authorization.js';
@@ -32,7 +32,7 @@ export function decodeFeedPosition(cursor: string): FeedPosition {
 }
 
 /** An identifier segment that fits a HiveEvent ID: the record ID when safe, else a stable digest. */
-export function eventKey(value: string): string { return KEY.test(value) ? value : `h-${createHash('sha256').update(value).digest('hex').slice(0, 32)}`; }
+export function eventKey(value: string): string { return KEY.test(value) ? value : `h-${sha256Hex(value).slice(0, 32)}`; }
 function plain(value: string, max: number): string {
   const text = value.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim();
   return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
@@ -109,14 +109,10 @@ class Deriver {
     for (const id of targetIds.slice(0, 100)) { const node = await this.node(id); if (!node) return null; nodes.add(node); }
     return nodes.size === 1 ? [...nodes][0] ?? null : null;
   }
+  /** From the plan's first 200 findings, read in one query. */
   private async severity(plan: Plan): Promise<HiveEventSeverity> {
-    const findings: Finding[] = [];
-    for (const id of plan.findingIds.slice(0, 200)) {
-      const row = await this.db.finding.findUnique({ where: { id } });
-      const parsed = row ? findingSchema.safeParse(row.data) : null;
-      if (parsed?.success) findings.push(parsed.data);
-    }
-    return recommendationSeverity(findings);
+    const rows = await this.db.finding.findMany({ where: { id: { in: plan.findingIds.slice(0, 200) } } });
+    return recommendationSeverity(rows.flatMap(row => { const parsed = findingSchema.safeParse(row.data); return parsed.success ? [parsed.data] : []; }));
   }
 
   /** The event for an audit row, or null when the row is not notable or not visible to this actor. */

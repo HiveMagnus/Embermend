@@ -851,6 +851,14 @@ test('PostgreSQL-backed security and execution invariants', async t => {
     // A result within the limits is unchanged: complete coverage and every finding.
     const ordinary = await ingestVulnerabilities(service, system, vulnerabilityAssessmentSchema.parse({ ...request, id: 'fixture-ordinary' }), result([advisory(5000, 'High')]), 'fixture-ordinary-operation', { signals });
     assert.equal(ordinary.count, 3); assert.equal(ordinary.coverage.status, 'complete'); assert.deepEqual(ordinary.coverage.failures, []); assert.equal(ordinary.limited, undefined);
+    // Threat signals attach, in lookup order, to every package finding of the advisory whose CVEs they name, and to no other.
+    const listed = { cve: 'CVE-2026-27000', kev: { listed: true, catalogVersion: 'fixture-catalog', publishedAt: now(), addedOn: null, stale: false }, epss: null, failures: [] };
+    const first = { ...listed, cve: 'CVE-2026-17000' }; const unrelated = { ...listed, cve: 'CVE-2026-19999' };
+    const enriched = await ingestVulnerabilities(service, system, vulnerabilityAssessmentSchema.parse({ ...request, id: 'fixture-enriched' }), result([advisory(7000, 'High'), advisory(8000, 'High')]), 'fixture-enriched-operation', { signals: async () => [listed, unrelated, first] });
+    assert.equal(enriched.count, 6);
+    const stored = (await service.findings(operator)).map(view => view.finding).filter(item => ['fixture-definition-7000', 'fixture-definition-8000'].includes(item.weakness));
+    assert.equal(stored.length, 6);
+    for (const item of stored) assert.deepEqual(item.vulnerability?.signals, item.weakness === 'fixture-definition-7000' ? [listed, first] : [], item.weakness);
   });
 
   await t.test('failed canary verification pauses a waiting campaign before another native dispatch', async () => {
