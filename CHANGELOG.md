@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-22
+
 ### Security
 
 - Update the mysql2 driver bundled with the Prisma CLI to 3.25.0 for

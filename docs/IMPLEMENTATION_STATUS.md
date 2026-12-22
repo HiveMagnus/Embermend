@@ -4,8 +4,8 @@ Embermend 0.1.0 has passed all AC-01–AC-24 acceptance journeys in the supporte
 reference environment, the signed-suite installation/restore, and authorized
 production inventory/assessment. The [acceptance ledger](ACCEPTANCE.md) and
 [production evidence](acceptance/2026-11-12-production-assessment.json) distinguish
-those scopes. Production mutation policies remain disabled. Embermend 0.10.0 is
-the current release; it serves the suite audit export at `GET /api/v1/audit/export`,
+those scopes. Production mutation policies remain disabled. Embermend 0.10.1 updates
+the Prisma CLI dependency tree without changing the database schema. It serves the suite audit export at `GET /api/v1/audit/export`,
 the HiveEvent v1 feed at `GET /api/v1/hive/events` and the opt-in `emberpath`
 inference preset. The [changelog](../CHANGELOG.md) records when each arrived.
 
