@@ -15,7 +15,7 @@
   "scripts": {
     "build": "npm run build -w @hivemagnus/embermend-contracts -w @hivemagnus/embermend-store -w @hivemagnus/embermend-integrations -w @hivemagnus/embermend-scanner -w @hivemagnus/embermend-core -w @hivemagnus/embermend-ardent-plugin -w @hivemagnus/embermend-runtime",
     "typecheck": "npm run typecheck --workspaces && tsc --noEmit -p tsconfig.test.json",
-    "test": "node --import tsx --test test/*.test.ts && node --test scripts/check-doc-versions.test.mjs scripts/install-prisma-engine.test.mjs",
+    "test": "node --import tsx --test test/*.test.ts && node --test scripts/mysql-driver.test.mjs scripts/check-doc-versions.test.mjs scripts/install-prisma-engine.test.mjs",
     "test:integration": "node --import tsx --test test/integration/*.test.ts",
     "db:generate": "prisma generate --config packages/store/prisma.config.ts",
     "db:migrate": "prisma migrate deploy --config packages/store/prisma.config.ts",
@@ -43,6 +43,7 @@
   },
   "overrides": {
     "effect": "3.22.1",
+    "mysql2": "3.25.0",
     "typescript": "6.0.3"
   },
   "dependencies": {

@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Security
+
+- Update the mysql2 driver bundled with the Prisma CLI to 3.25.0 for
+  [GHSA-f763-mv98-7rv9](https://github.com/advisories/GHSA-f763-mv98-7rv9).
+  Embermend continues to use PostgreSQL.
+
 ## [0.10.0] - 2026-12-17
 
 ### Added
