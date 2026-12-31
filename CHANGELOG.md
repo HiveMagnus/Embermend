@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.10.2] - 2026-12-31
+
+### Security
+
+- Update the Ardent dependency and lock ws 8.23.4 to address WebSocket denial of service.
+- Update the runtime to Hono 4.13.28. No schema or configuration changes are required.
+
 ## [0.10.1] - 2026-12-22
 
 ### Security
