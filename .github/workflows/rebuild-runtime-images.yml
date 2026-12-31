@@ -24,4 +24,4 @@ jobs:
     with:
       node-version: '26.15.1'
       images: >-
-        [{"name":"embermend","version":"0.10.1","file":"Dockerfile","target":"runtime"}]
+        [{"name":"embermend","version":"0.10.2","file":"Dockerfile","target":"runtime"}]
